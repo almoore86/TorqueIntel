@@ -1153,3 +1153,145 @@ dialog.glossary-dialog::backdrop {
     font-size: 0.9rem;
     margin: 6px 0;
 }
+
+
+/* =====================================================
+    Copy link and Print or save as PDF (result window)
+   ===================================================== */
+
+.result-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 10px;
+}
+
+.result-tools[hidden],
+.tool-button[hidden] {
+    display: none;
+}
+
+.tool-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.tool-button:hover {
+    border-color: var(--accent);
+}
+
+.tool-status {
+    font-size: 0.85rem;
+    color: var(--text-soft);
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.share-input {
+    width: min(360px, 100%);
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+}
+
+.print-footer {
+    display: none;
+}
+
+
+/* Print or save as PDF: only the result, on white paper. */
+@media print {
+
+    :root {
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --border: #d4d4d8;
+        --border-strong: #a1a1aa;
+        --text: #111111;
+        --text-soft: #27272a;
+        --text-muted: #52525b;
+        --accent: #0369a1;
+        --warn: #92400e;
+        --fail: #b91c1c;
+        --pass: #166534;
+    }
+
+    body {
+        background: #ffffff;
+        color: #111111;
+    }
+
+    body > *:not(#resultModal) {
+        display: none !important;
+    }
+
+    #resultModal {
+        position: static;
+        display: block;
+        background: none;
+        padding: 0;
+    }
+
+    .modal-card {
+        width: 100%;
+        max-height: none;
+        overflow: visible;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+    }
+
+    .close-button,
+    .explain-switch,
+    .result-tools,
+    .button-row,
+    .next-steps,
+    .follow-up-row,
+    .follow-ups,
+    .garage-actions,
+    .row-save,
+    [data-action="save-garage"] {
+        display: none !important;
+    }
+
+    .result-item,
+    .package-card,
+    .finder-card,
+    .recall-card,
+    .year-block {
+        break-inside: avoid;
+    }
+
+    .glossary-term {
+        border: none;
+    }
+
+    .source a::after {
+        content: " (" attr(href) ")";
+        font-size: 0.75em;
+        word-break: break-all;
+    }
+
+    .print-footer {
+        display: block;
+        margin-top: 24px;
+        padding-top: 10px;
+        border-top: 1px solid #d4d4d8;
+        font-size: 0.8rem;
+        color: #52525b;
+    }
+}

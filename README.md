@@ -186,6 +186,18 @@ linked. Opening it runs no tools, so it doesn't count toward the session
 limit. Compare goes through the usual approval gate, one model year at a time.
 The logic is in `finder.js`.
 
+## Copy link and Print or save as PDF
+
+Finished results show **Copy link** and **Print or save as PDF** under the
+title. Copy link makes a link that reopens the same question (`?q=`) or the
+same Trims and packages view (`?packages=year|trim`); an opened link goes
+through the same guard, session limit and approval gate as typing the
+question. A VIN never goes into a link: VIN results don't offer one, and a
+link containing 17 VIN characters is ignored. If the browser blocks the
+clipboard, the link is shown to copy by hand. Print uses a print layout that
+shows only the result on white paper, without buttons, and lists source
+addresses.
+
 ## Glossary
 
 `glossary.js` holds plain-English explanations of 37 terms (horsepower,

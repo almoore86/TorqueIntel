@@ -159,7 +159,24 @@
                 Vehicle Research
             </h2>
 
+            <!-- Copy link and Print: shown only on finished results (app.js setResultTools) -->
+            <div id="resultTools" class="result-tools" hidden>
+                <button type="button" id="copyLinkButton" class="tool-button" hidden>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                    Copy link
+                </button>
+                <button type="button" id="printButton" class="tool-button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+                    Print or save as PDF
+                </button>
+                <span id="resultToolsStatus" class="tool-status" role="status"></span>
+            </div>
+
             <div id="resultContent"></div>
+
+            <p class="print-footer">
+                From TorqueIntel. Specs come from Ford's spec sheets, brochures and order guides; recalls and complaints from NHTSA; fuel economy from the EPA. Owner complaints are reports, not confirmed defects.
+            </p>
 
         </div>
 

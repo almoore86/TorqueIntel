@@ -614,6 +614,9 @@ function drawFinderResults() {
             </div>
         `
     );
+
+    /* Print only: the answers aren't put in a link. */
+    setResultTools({});
 }
 
 

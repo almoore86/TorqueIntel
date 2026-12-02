@@ -47,6 +47,9 @@ let sessionTurns = 0;
 */
 let pendingAction = null;
 
+/* The question behind the result on screen, for Copy link. */
+let currentQuestion = "";
+
 
 const SCOPE_TEXT =
     `${SUPPORTED_VEHICLE.make} ${SUPPORTED_VEHICLE.model}, model years ${SUPPORTED_VEHICLE.minYear} through ${SUPPORTED_VEHICLE.maxYear}`;
@@ -144,8 +147,11 @@ async function handleUserRequest(questionOverride) {
         const analysis =
             analyzeRequest(question);
 
+        currentQuestion = "";
+
         if (analysis.allowed) {
-            rememberSearch(analysis.sanitized ? analysis.safeQuestion : question);
+            currentQuestion = analysis.sanitized ? analysis.safeQuestion : question;
+            rememberSearch(currentQuestion);
         }
 
         await actOnAnalysis(analysis);
@@ -281,7 +287,8 @@ async function actOnAnalysis(analysis) {
                 args: analysis.toolCalls[0].args,
                 status: "pending",
                 sanitized: analysis.sanitized,
-                unsupportedYears: analysis.unsupportedYears
+                unsupportedYears: analysis.unsupportedYears,
+                question: currentQuestion
             };
 
             showApprovalGate(pendingAction);
@@ -302,6 +309,11 @@ async function actOnAnalysis(analysis) {
                 results.map(toolResultHtml).join("") +
                 followUpsHtml(analysis)
             );
+
+            /* A VIN never goes into a link. */
+            setResultTools({
+                share: analysis.intent === "vin_lookup" ? null : { q: currentQuestion }
+            });
 
             return;
         }
@@ -439,6 +451,9 @@ async function approvePendingAction() {
             trims: action.args.trims
         })
     );
+
+    /* The link reopens the question, which asks for approval again. */
+    setResultTools({ share: action.question ? { q: action.question } : null });
 }
 
 
@@ -1235,6 +1250,8 @@ function showResult(
     resultContent.innerHTML =
         html;
 
+    setResultTools(null);
+
     if (explainTermsOn()) {
         linkGlossaryTerms(resultContent);
     }
@@ -1539,7 +1556,7 @@ function followUpsHtml(analysis) {
     }
 
     return `
-        <div class="result-section">
+        <div class="result-section next-steps">
             <h3>Next steps</h3>
             <div class="follow-up-row">${buttons.join("")}</div>
         </div>
@@ -2217,6 +2234,8 @@ async function showPackages(year, trim) {
         if (explainTermsOn()) {
             linkGlossaryTerms(document.getElementById("packageBody"));
         }
+
+        setResultTools({ share: { packages: `${selectedYear}|${trimSelect.value}` } });
     };
 
     const fillTrims = keep => {
@@ -2413,7 +2432,7 @@ document.getElementById("pickButton").addEventListener("click", () => handleUser
 
 
 renderSuggestions();
-setupPicker();
+const pickerReady = setupPicker();
 
 document.getElementById("garageButton").addEventListener("click", showGarage);
 
@@ -2450,3 +2469,113 @@ explainSwitch.addEventListener("change", () => {
 });
 
 setupGlossary();
+
+
+/* =====================================================
+    Copy link and Print or save as PDF
+   ===================================================== */
+
+/* 17 VIN characters in a row (VINs never use I, O or Q). */
+const VIN_IN_TEXT = /[A-HJ-NPR-Z0-9]{17}/i;
+
+let shareParams = null;
+
+
+/*
+    Shows Copy link and Print for a finished result.
+    options: null hides both; {} shows Print only;
+    { share: { q } } or { share: { packages } } also shows Copy link.
+    Nothing containing a VIN is ever put in a link.
+*/
+function setResultTools(options) {
+
+    const share = options && options.share;
+
+    shareParams =
+        share && Object.values(share).every(value => value && !VIN_IN_TEXT.test(String(value)))
+            ? share
+            : null;
+
+    document.getElementById("resultTools").hidden = !options;
+    document.getElementById("copyLinkButton").hidden = !shareParams;
+    document.getElementById("resultToolsStatus").textContent = "";
+}
+
+
+function shareUrl() {
+
+    const url = new URL(location.pathname, location.origin);
+
+    for (const [key, value] of Object.entries(shareParams)) {
+        url.searchParams.set(key, value);
+    }
+
+    return url.href;
+}
+
+
+async function copyResultLink() {
+
+    if (!shareParams) {
+        return;
+    }
+
+    const link = shareUrl();
+    const status = document.getElementById("resultToolsStatus");
+
+    try {
+        await navigator.clipboard.writeText(link);
+        status.textContent = "Link copied.";
+    }
+
+    catch (error) {
+
+        /* Clipboard blocked (for example inside an embedded page): show the link to copy by hand. */
+        status.innerHTML = `Copy this link: <input class="share-input" readonly value="${escapeHtml(link)}" aria-label="Link to this result">`;
+
+        const input = status.querySelector("input");
+        input.focus();
+        input.select();
+    }
+}
+
+
+function printResult() {
+
+    try {
+        window.print();
+    }
+
+    catch (error) {
+        document.getElementById("resultToolsStatus").textContent =
+            "Printing isn't available here. Open TorqueIntel in its own browser tab and try again.";
+    }
+}
+
+
+/*
+    Opens a shared link: ?q=<question> asks it again, through the
+    same guard, limits and approval gate as typing it.
+    ?packages=<year>|<trim> opens Trims and packages.
+*/
+function openSharedLink() {
+
+    const params = new URLSearchParams(location.search);
+    const question = (params.get("q") || "").slice(0, 500);
+    const packages = params.get("packages");
+
+    if (question && !VIN_IN_TEXT.test(question)) {
+        handleUserRequest(question);
+    }
+
+    else if (packages) {
+        const [year, trim] = packages.split("|");
+        showPackages(Number(year), trim || "");
+    }
+}
+
+
+document.getElementById("copyLinkButton").addEventListener("click", copyResultLink);
+document.getElementById("printButton").addEventListener("click", printResult);
+
+pickerReady.finally(openSharedLink);
