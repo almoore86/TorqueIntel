@@ -186,6 +186,15 @@ linked. Opening it runs no tools, so it doesn't count toward the session
 limit. Compare goes through the usual approval gate, one model year at a time.
 The logic is in `finder.js`.
 
+## Background
+
+The page background is drawn in code, with no photos or logos: a carbon-fiber
+weave (CSS in `style.css`) at the top blending into a race track
+(`bg-track.svg`: asphalt in perspective, red-and-white curbing, edge lines and
+a checkered start/finish line). It sits in a fixed layer behind the content,
+so cards, results and popups stay solid and readable, and it's left out when
+printing.
+
 ## Copy link and Print or save as PDF
 
 Finished results show **Copy link** and **Print or save as PDF** under the
