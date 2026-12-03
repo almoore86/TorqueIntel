@@ -231,6 +231,21 @@ corrected to 1 and 0, look-alikes such as 8/B or 5/S are only swapped when
 that makes the check digit add up, and the popup says what it corrected. The
 VIN is looked up only when the person presses Look up.
 
+The check digit can't tell J from 1, because both count as 1 in its formula. So
+for printed VINs that start with `1FA` (Ford passenger cars), the scanner also
+uses the federal VIN rules (49 CFR 565.15):
+
+- A 1 in position 10 (the model year) becomes J (2018) when position 7 is a
+  letter. Position 7 is always a letter on 2010 and newer cars.
+- A J in positions 13-17 becomes 1, because those are always digits. For the
+  same reason, a digit there is never swapped for a letter.
+- A VIN read as starting with `JFA` becomes `1FA`. NHTSA lists no maker for `JFA`.
+
+A 1 anywhere else is left alone. If it could be a J (positions 4-8 or 11), the
+popup asks the person to check it. It also asks when position 7 or 10 is a digit
+where a letter is expected, when the VIN was cut from a longer run of characters,
+when an extra 1 was removed, and when two readings are equally likely.
+
 ## Evidence review
 
 After the tools run and before any output is given, `reviewEvidence` reads what

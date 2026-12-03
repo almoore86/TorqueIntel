@@ -1651,17 +1651,26 @@ function setupScanControls() {
         input.value = hit.vin;
         checkVinInput(input);
 
-        detail.hidden = !hit.changes.length;
-        detail.textContent = hit.changes.length
+        const doubts = hit.doubts || [];
+
+        const corrected = hit.changes.length
             ? `Read "${hit.raw}" and corrected ${hit.changes.join(", ")} using VIN rules.`
             : "";
 
-        setStatus(
-            hit.checked
-                ? `VIN found ${method}. Compare it with your car, then press Look up.`
-                : `Read ${hit.vin} ${method}, but its check digit doesn't match. Compare it with the car and fix any wrong characters.`,
-            hit.checked ? "valid" : "invalid"
-        );
+        detail.textContent = [corrected, ...doubts].filter(Boolean).join(" ");
+        detail.hidden = !detail.textContent;
+
+        if (!hit.checked) {
+            setStatus(`Read ${hit.vin} ${method}, but its check digit doesn't match. Compare it with the car and fix any wrong characters.`, "invalid");
+        }
+
+        else if (doubts.length) {
+            setStatus(`VIN read ${method}, but it may be wrong. Check it against your car and fix any wrong characters before you press Look up.`, "invalid");
+        }
+
+        else {
+            setStatus(`VIN found ${method}. Compare it with your car, then press Look up.`, "valid");
+        }
     };
 
     const scanPhoto = async (file, mode) => {
