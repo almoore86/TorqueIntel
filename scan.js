@@ -80,79 +80,249 @@ const LOOK_ALIKES = { "8": "B", B: "8", "5": "S", S: "5", "2": "Z", Z: "2", "6":
 
 
 /*
+    The check digit can't catch J read as 1: both count as 1 in its formula.
+    These rules can, for VINs that start with 1FA (Ford passenger cars).
+
+    Federal VIN rules (49 CFR 565.15), passenger cars:
+      - Position 7 is a letter for model years 2010-2039, a digit for 1980-2009.
+      - Position 10 is the model year. 1 means 2001, or 2031 when position 7
+        is a letter, so a letter in 7 with a 1 in 10 is really J (2018).
+      - Positions 13-17 are always digits.
+    NHTSA lists 1FA as Ford; JFA is not assigned to any maker.
+
+    Elsewhere a 1 can be genuine, so nothing is changed there. The person
+    is asked to look instead (see doubtsAbout).
+*/
+const FORD_CAR = "1FA";
+
+
+function fixOneAndJ(chars) {
+
+    const fixed = chars.slice();
+    const start = fixed.slice(0, 3).join("");
+
+    if (start === "JFA") {
+        fixed[0] = "1";
+    }
+
+    else if (start !== FORD_CAR) {
+        return fixed;
+    }
+
+    for (let index = 12; index < 17; index++) {
+        if (fixed[index] === "J") fixed[index] = "1";
+    }
+
+    if (/[A-Z]/.test(fixed[6]) && fixed[9] === "1") {
+        fixed[9] = "J";
+    }
+
+    return fixed;
+}
+
+
+/* Positions 13-17 are digits on cars; every other VIN ends in four digits. */
+function firstSerialIndex(chars) {
+
+    return chars.slice(0, 3).join("") === FORD_CAR ? 12 : 13;
+}
+
+
+/* What the check digit can't prove, in words the popup shows. */
+function doubtsAbout(vin) {
+
+    if (!vin.startsWith(FORD_CAR)) {
+        return [];
+    }
+
+    const doubts = [];
+    const isDigit = index => /\d/.test(vin[index]);
+
+    if (isDigit(6)) {
+        doubts.push(`Position 7 was read as ${vin[6]}, but it is always a letter on 2010 and newer cars${vin[6] === "1" ? " (it may be J)" : ""}. Position 10 was read as ${vin[9]}${vin[9] === "1" ? " and may be J too" : ""}.`);
+    }
+
+    else if (isDigit(9)) {
+        doubts.push(`Position 10 was read as ${vin[9]}, but it is a letter on 2010-2030 cars.`);
+    }
+
+    for (const index of [3, 4, 5, 7, 10]) {
+        if (vin[index] === "1") {
+            doubts.push(`Position ${index + 1} was read as 1. It could be J.`);
+        }
+    }
+
+    for (let index = 12; index < 17; index++) {
+        if (!isDigit(index)) {
+            doubts.push(`Position ${index + 1} was read as ${vin[index]}, but the last 5 characters are always digits.`);
+        }
+    }
+
+    return doubts;
+}
+
+
+function listChanges(raw, vin) {
+
+    return [...raw]
+        .map((char, index) => char !== vin[index] ? `${char}→${vin[index]} (position ${index + 1})` : null)
+        .filter(Boolean);
+}
+
+
+/*
+    A line of recognized text without spaces or punctuation, plus the places
+    where a word started or ended, so a VIN cut out of a longer run shows.
+*/
+function streamFrom(line) {
+
+    const words = line.split(/[^A-Z0-9]+/).filter(Boolean);
+    const edges = new Set([0]);
+    let length = 0;
+
+    for (const word of words) {
+        length += word.length;
+        edges.add(length);
+    }
+
+    return { text: words.join(""), edges };
+}
+
+
+/*
     Every 17-character run in the recognized text is a candidate. The one
     needing the fewest corrections wins, so a clean reading always beats a
     "fixed" one, and a run that only passes after several swaps loses.
+
+    Returns { vin, raw, changes, checked, doubts }. doubts is what the person
+    should look at before trusting the VIN; it is empty for a clean reading.
 */
 function vinFromPrintedText(text) {
 
-    const lines =
+    const cleaned =
         String(text || "").toUpperCase()
-            .replace(/\bVIN\b|\bV\.I\.N\.?/g, " ")
-            .split(/\n/)
-            .map(line => line.replace(/[^A-Z0-9]/g, ""));
+            .replace(/\bVIN\b|\bV\.I\.N\.?/g, " ");
 
-    const streams = [...new Set([...lines, lines.join("")])];
+    const streams = [...cleaned.split(/\n/), cleaned].map(streamFrom);
 
-    let best = null;
+    const found = new Map();
     let fallback = null;
 
-    const consider = candidate => {
-        if (!best || candidate.changes.length < best.changes.length) best = candidate;
+    const consider = (vin, raw, changes, extraDoubts) => {
+
+        const candidate = {
+            vin, raw, changes, checked: true,
+            doubts: [...doubtsAbout(vin), ...extraDoubts],
+            score: changes.length + extraDoubts.length
+        };
+
+        const known = found.get(vin);
+
+        if (!known || candidate.score < known.score) {
+            found.set(vin, candidate);
+        }
     };
 
-    for (const stream of streams) {
+    for (const { text: stream, edges } of streams) {
 
         for (let i = 0; i + 17 <= stream.length; i++) {
 
             const raw = stream.slice(i, i + 17);
-            const fixed = [...raw].map(char => NEVER_IN_VIN[char] || char);
-
-            const changes =
-                [...raw]
-                    .map((char, index) => char !== fixed[index] ? `${char}→${fixed[index]} (position ${index + 1})` : null)
-                    .filter(Boolean);
-
+            const fixed = fixOneAndJ([...raw].map(char => NEVER_IN_VIN[char] || char));
             const base = fixed.join("");
 
+            const cut = edges.has(i) && edges.has(i + 17)
+                ? []
+                : ["These 17 characters came from a longer run of text, so one may be extra or missing."];
+
             if (isValidVin(base)) {
-                consider({ vin: base, raw, changes, checked: true });
+                consider(base, raw, listChanges(raw, base), cut);
                 continue;
             }
 
+            /* A digit in the serial number is never swapped for a letter. */
+            const serial = firstSerialIndex(fixed);
+
             const spots =
-                fixed.map((char, index) => LOOK_ALIKES[char] ? index : -1).filter(index => index >= 0).slice(0, 6);
+                fixed
+                    .map((char, index) => LOOK_ALIKES[char] && !(index >= serial && /\d/.test(char)) ? index : -1)
+                    .filter(index => index >= 0)
+                    .slice(0, 6);
 
             for (let mask = 1; mask < (1 << spots.length); mask++) {
 
                 const attempt = fixed.slice();
-                const swaps = [];
+                let swaps = 0;
 
                 spots.forEach((index, bit) => {
                     if (mask & (1 << bit)) {
-                        swaps.push(`${attempt[index]}→${LOOK_ALIKES[attempt[index]]} (position ${index + 1})`);
                         attempt[index] = LOOK_ALIKES[attempt[index]];
+                        swaps++;
                     }
                 });
 
-                if (swaps.length > 2) {
+                if (swaps > 2 || attempt.slice(serial).some(char => /[A-Z]/.test(char))) {
                     continue;
                 }
 
-                const vin = attempt.join("");
+                const vin = fixOneAndJ(attempt).join("");
 
                 if (isValidVin(vin)) {
-                    consider({ vin, raw, changes: [...changes, ...swaps], checked: true });
+                    consider(vin, raw, listChanges(raw, vin), cut);
                 }
             }
 
             if (!fallback && /^[A-HJ-NPR-Z0-9]{17}$/.test(base)) {
-                fallback = { vin: base, raw, changes, checked: false };
+                fallback = { vin: base, raw, changes: listChanges(raw, base), checked: false, doubts: [] };
+            }
+        }
+
+        /* 18 characters on their own: an extra 1 may have been read in. */
+        for (let i = 0; i + 18 <= stream.length; i++) {
+
+            if (!edges.has(i) || !edges.has(i + 18)) {
+                continue;
+            }
+
+            const raw = stream.slice(i, i + 18);
+
+            for (let extra = 0; extra < 18; extra++) {
+
+                if (!/[1I]/.test(raw[extra])) {
+                    continue;
+                }
+
+                const short = raw.slice(0, extra) + raw.slice(extra + 1);
+                const vin = fixOneAndJ([...short].map(char => NEVER_IN_VIN[char] || char)).join("");
+
+                if (vin.startsWith(FORD_CAR) && isValidVin(vin) && !doubtsAbout(vin).length) {
+                    consider(vin, raw, [`an extra ${raw[extra]} removed (character ${extra + 1})`, ...listChanges(short, vin)],
+                        ["18 characters were read, and a VIN has 17, so make sure the right one was removed."]);
+                }
             }
         }
     }
 
-    return best || fallback;
+    const ranked =
+        [...found.values()].sort((a, b) =>
+            a.score - b.score ||
+            a.doubts.length - b.doubts.length ||
+            b.vin.startsWith(FORD_CAR) - a.vin.startsWith(FORD_CAR));
+
+    if (!ranked.length) {
+        return fallback;
+    }
+
+    const { score, ...best } = ranked[0];
+
+    /* An equally good Ford reading: say so instead of picking silently. */
+    const rival = ranked.slice(1).find(other => other.score === score && other.vin.startsWith(FORD_CAR));
+
+    if (rival) {
+        best.doubts = [...best.doubts, `It could also be read as ${rival.vin}.`];
+    }
+
+    return best;
 }
 
 
