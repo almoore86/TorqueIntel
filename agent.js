@@ -537,9 +537,10 @@ function extractTrims(text) {
 
 
 /*
-    Decides which kind of request this is.
+    Decides which kind of request this is, or returns null
+    when no rule recognises the wording.
 */
-function classifyIntent(text) {
+function matchIntentRule(text) {
 
     if (
         /\b(compare|compared|comparison|versus|vs\.?|differences? between)\b/.test(text)
@@ -569,18 +570,21 @@ function classifyIntent(text) {
         return "fuel_economy";
     }
 
-    return "vehicle_information";
+    return null;
 }
 
 
 /*
     Coordinating Agent
 
-    Takes the SAFE question from the guard and returns a plan:
+    Takes the SAFE question from the guard and returns a plan.
+    suggestedIntent (optional) comes from the AI question helper in
+    models.js. It is used only when no rule recognises the wording.
 
         {
             intent,            what kind of request this is
             status,            see below
+            noRuleMatched,     true when no rule recognised the wording
             years,             supported model years to look up
             unsupportedYears,  mentioned years outside 2015-2023
             trims,             trims named ([] = all trims)
@@ -609,13 +613,17 @@ function classifyIntent(text) {
 
     The coordinator only PLANS. It never runs a tool.
 */
-function coordinateRequest(question) {
+function coordinateRequest(question, suggestedIntent = null) {
 
     const text =
         question.toLowerCase();
 
+    const ruleIntent =
+        matchIntentRule(text);
+
+    /* A rule always wins over a suggestion. */
     const intent =
-        classifyIntent(text);
+        ruleIntent || suggestedIntent || "vehicle_information";
 
     const mentionedYears =
         extractYears(text);
@@ -635,6 +643,7 @@ function coordinateRequest(question) {
     const plan = {
         intent,
         status: "ready",
+        noRuleMatched: ruleIntent === null,
         years,
         unsupportedYears,
         trims,
@@ -649,6 +658,7 @@ function coordinateRequest(question) {
     if (vins.length > 0) {
 
         plan.intent = "vin_lookup";
+        plan.noRuleMatched = false;
         plan.years = [];
         plan.unsupportedYears = [];
         plan.trims = [];
@@ -1084,7 +1094,7 @@ function reviewEvidence(results) {
     This is the single entry point used by the app
     and by the evaluation harness.
 */
-function analyzeRequest(question) {
+function analyzeRequest(question, suggestedIntent = null) {
 
     const guardResult =
         checkRequestSafety(question);
@@ -1108,7 +1118,7 @@ function analyzeRequest(question) {
 
 
     const plan =
-        coordinateRequest(guardResult.safeQuestion);
+        coordinateRequest(guardResult.safeQuestion, suggestedIntent);
 
     return {
         allowed: true,

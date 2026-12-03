@@ -70,6 +70,16 @@
                 </button>
             </div>
 
+            <div class="model-row">
+                <button type="button" id="helperButton" class="topic-button" aria-pressed="false">AI question helper: off</button>
+                <span id="helperStatus" class="note" role="status"></span>
+            </div>
+
+            <div class="model-row">
+                <button type="button" id="securityButton" class="topic-button" aria-pressed="false">AI security check: off</button>
+                <span id="securityStatus" class="note" role="status"></span>
+            </div>
+
             <div id="suggestions" class="suggestions"></div>
 
             <p class="example-text">
@@ -217,6 +227,8 @@
     <script src="glossary.js"></script>
     <script src="scan.js"></script>
     <script src="finder.js"></script>
+    <script src="models.js"></script>
+    <script src="model-controls.js"></script>
     <script src="app.js"></script>
 
 </body>

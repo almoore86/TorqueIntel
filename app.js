@@ -34,6 +34,9 @@ const closeModal =
 
 let sessionTurns = 0;
 
+/* The analysis being shown, for "Show specifications instead". */
+let lastAnalysis = null;
+
 /*
     Human gate: the action waiting for approval, or null.
 
@@ -142,10 +145,14 @@ async function handleUserRequest(questionOverride) {
     try {
 
         /*
-            Guard first, then coordinator (see agent.js).
+            Guard first, then coordinator (see agent.js). The two AI
+            models add to them only when turned on (see models.js).
         */
+        const checked =
+            await withSecurityCheck(question);
+
         const analysis =
-            analyzeRequest(question);
+            await withSecondOpinion(checked.question, checked.analysis);
 
         currentQuestion = "";
 
@@ -170,6 +177,8 @@ async function handleUserRequest(questionOverride) {
     Decides what to do with the agent's plan.
 */
 async function actOnAnalysis(analysis) {
+
+    lastAnalysis = analysis;
 
     switch (analysis.status) {
 
@@ -287,6 +296,7 @@ async function actOnAnalysis(analysis) {
                 args: analysis.toolCalls[0].args,
                 status: "pending",
                 sanitized: analysis.sanitized,
+                helperIntent: analysis.helperIntent,
                 unsupportedYears: analysis.unsupportedYears,
                 question: currentQuestion
             };
@@ -303,6 +313,7 @@ async function actOnAnalysis(analysis) {
 
             showResult(
                 INTENT_TITLES[analysis.intent],
+                helperNoticeHtml(analysis.helperIntent) +
                 sanitizedNoticeHtml(analysis.sanitized) +
                 skippedYearsNoticeHtml(analysis.unsupportedYears) +
                 evidenceReviewHtml(reviewEvidence(results)) +
@@ -363,6 +374,7 @@ function showApprovalGate(action) {
         action.args;
 
     const html = `
+        ${helperNoticeHtml(action.helperIntent)}
         ${sanitizedNoticeHtml(action.sanitized)}
         ${skippedYearsNoticeHtml(action.unsupportedYears)}
         <div class="result-section">
@@ -2577,5 +2589,21 @@ function openSharedLink() {
 
 document.getElementById("copyLinkButton").addEventListener("click", copyResultLink);
 document.getElementById("printButton").addEventListener("click", printResult);
+
+/* "Show specifications instead": go back to the rules' own plan. */
+document.addEventListener("click", event => {
+
+    const button =
+        event.target.closest("[data-helper-rules]");
+
+    if (!button || !lastAnalysis || !lastAnalysis.rulesAnalysis) {
+        return;
+    }
+
+    pendingAction = null;
+
+    actOnAnalysis(lastAnalysis.rulesAnalysis);
+});
+
 
 pickerReady.finally(openSharedLink);

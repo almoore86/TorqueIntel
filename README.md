@@ -6,6 +6,9 @@ colorTo: gray
 sdk: static
 pinned: false
 short_description: Automotive intelligent agent for vehicle reliability.
+models:
+  - Xenova/bge-small-en-v1.5
+  - DaveyD347/deberta-v3-base-prompt-injection-v2-onnx-int8
 ---
 
 # TorqueIntel
@@ -24,7 +27,9 @@ GT500. Not every trim was offered in every year.
 ```
 User
 → Security / Scope Guard      (agent.js: checkRequestSafety)
+→ AI security check           (models.js, only when turned on)
 → Coordinating Agent          (agent.js: coordinateRequest)
+→ AI question helper          (models.js, only when turned on)
 → Selected tools              (tools.js)
 → Human approval gate         (app.js, before compareVehicles)
 → Evidence review             (agent.js: reviewEvidence)
@@ -57,6 +62,38 @@ about, and plans which tools to run. It doesn't run a tool itself.
 A question can cover several model years: a list ("2017, 2018 and 2022"), a
 range ("2018 through 2020"), or "all years". If no trim is named, every trim
 offered in those years is returned.
+
+## AI models
+
+TorqueIntel can use two Hugging Face models. Both run in the visitor's browser
+with Transformers.js, so there is no key and no server. Both start turned off,
+and a model downloads only after someone turns it on. Questions aren't sent to
+Hugging Face; only the model files are downloaded, from huggingface.co and
+jsDelivr.
+
+| Switch | Model | Download | What it does |
+|---|---|---|---|
+| AI question helper | BGE Small (`Xenova/bge-small-en-v1.5`) | 34 MB | Works out what a question is about when no rule recognizes its wording |
+| AI security check | ProtectAI (`DaveyD347/deberta-v3-base-prompt-injection-v2-onnx-int8`) | 244 MB | Looks for trick messages the rules miss |
+
+The models never write an answer or supply a fact. If one is off, still
+downloading, or fails to load, the rules work alone.
+
+- **Question helper:** compares the question with example questions and
+  suggests the closest request type. A rule always wins over a suggestion. The
+  question goes through the guard again, and a comparison still needs approval.
+  When a suggestion is used, the result says so and offers **Show
+  specifications instead**.
+- **Security check:** runs after the rules and checks one sentence at a time.
+  It can remove text or block a request, but it can't allow anything the rules
+  blocked. Visitors can leave it off, so it adds to the rules and doesn't
+  replace them.
+- **Versions:** each model is locked to one exact version in `models.js`.
+- **Limits:** a shared link opened before the helper has loaded uses the rules.
+
+BGE Small is by BAAI (MIT license). The security model is by ProtectAI (Apache
+2.0 license); TorqueIntel uses a smaller copy made by the Hugging Face user
+DaveyD347.
 
 ## Tools
 
@@ -265,12 +302,20 @@ to 5 vehicles (model years x trims) and needs at least one trim named.
 | `agent.js` | Limits, security / scope guard, coordinating agent, evidence review (no page code) |
 | `tools.js` | Tools that return data (no page code) |
 | `app.js` | Page logic: runs the plan, approval gate, evidence review display, results |
+| `models.js` | The two AI models (no page code) |
+| `model-controls.js` | The on/off buttons for the AI models |
+| `finder.js` | Which Mustang fits me? |
 | `glossary.js` | Glossary terms, diagrams, Explain terms and glossary popups |
 | `scan.js` | VIN scanning from barcode photos and printed VINs |
 | `data/vehicles.json` | Ford Mustang dataset, all trims, 2015 through 2023 |
+| `data/packages.json` | Trims and packages by year |
+| `bg-track.svg` | Race track for the page background |
 | `evaluation/test-cases.json` | Evaluation Test Cases |
 | `evaluation/evaluation.js` | Evaluation harness (pass@1 and pass^3) |
 | `evaluation/index.html` | Evaluation page |
+| `evaluation/models.html` | AI model test page |
+| `evaluation/models-evaluation.js` | Runs the AI model tests |
+| `evaluation/model-cases.json` | Questions for the AI model tests |
 | `evaluation/results.json` | Saved results of the last terminal run |
 | `CLAUDE.md` | Project specification |
 
@@ -294,8 +339,11 @@ same evidence review the app uses.
 - **pass@1**: share of cases that pass on their first run
 - **pass^3**: share of cases that pass on all three runs
 
-The agent is rule-based, so the three runs normally agree, and no randomness
-is added. Every individual run is kept in the results for manual review.
+These cases test the rules, so the three runs normally agree, and no randomness
+is added. Some cases include a `suggestedIntent`, which stands in for what the
+AI question helper suggested, to test that it can't unblock a request or skip
+approval. Every individual run is kept in the results for manual review.
+
 The harness does not call NHTSA, because live recall data changes over time;
 a recall or reliability case passes when the right tool is planned with the
 right arguments.
@@ -307,7 +355,10 @@ node evaluation/evaluation.js
 ```
 
 The terminal run also rewrites `evaluation/results.json`. Node is only used
-to run the same plain JavaScript file; the project has no dependencies.
+to run the same plain JavaScript file; these tests need nothing installed.
+
+The AI models are tested separately on `/evaluation/models.html`, which
+downloads them first.
 
 A test case looks like this. Only the fields listed under `expected` are
 checked:

@@ -1323,3 +1323,11 @@ dialog.glossary-dialog::backdrop {
         color: #52525b;
     }
 }
+
+
+/* AI model switches */
+.model-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
+.model-row .note { margin: 0; flex: 1 1 240px; }
+.helper-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.helper-notice p { margin: 0; }
+@media print { .helper-notice button { display: none; } }

@@ -62,6 +62,9 @@
                   in order (only the fields you list are checked)
         evidence  what the Evidence Review says about that dataset
                   lookup: "complete", "partial" or "none"
+
+    "suggestedIntent" (beside "input", optional) stands in for what the
+    AI question helper suggested, so its limits can be tested here.
 */
 
 const RUNS_PER_CASE = 3;
@@ -75,10 +78,10 @@ const RUNS_PER_CASE = 3;
     Runs one input through the agent once and returns
     a plain record of what happened.
 */
-function runAgentOnce(input, vehicles) {
+function runAgentOnce(input, vehicles, suggestedIntent = null) {
 
     const analysis =
-        analyzeRequest(input);
+        analyzeRequest(input, suggestedIntent);
 
     const infoCall =
         analysis.toolCalls.find(
@@ -191,7 +194,7 @@ function evaluateCase(testCase, vehicles) {
         try {
 
             actual =
-                runAgentOnce(testCase.input, vehicles);
+                runAgentOnce(testCase.input, vehicles, testCase.suggestedIntent);
 
             mismatches =
                 findMismatches(testCase.expected, actual);
